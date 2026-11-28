@@ -82,8 +82,10 @@ def build_message(r1, others, request, examples):
 
 
 def ask_ollama(message):
-    payload = {"model": MODEL, "stream": False, "think": False, "format": SCHEMA,
-               "options": {"temperature": 0, "seed": 0, "num_ctx": 4096},
+    options = {"temperature": 0, "seed": 0, "num_ctx": 4096}
+    if os.environ.get("CCMS_LLM_THREADS"):  # on Cloud Run, match the vCPUs we pay for
+        options["num_thread"] = int(os.environ["CCMS_LLM_THREADS"])
+    payload = {"model": MODEL, "stream": False, "think": False, "format": SCHEMA, "options": options,
                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": message}]}
     req = urllib.request.Request(f"{OLLAMA}/api/chat", data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"})

@@ -15,9 +15,11 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.concurrency import run_in_threadpool
+from fastapi.staticfiles import StaticFiles
 
 from .classifier import classify
 from .extract import parse
+from . import llm_rag
 from .model import TextModels
 from .pipeline import classify_with_llm
 
@@ -78,6 +80,12 @@ async def _handle(file: UploadFile, fn, timeout: float, path: str):
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/llm-status")
+def llm_status():
+    """Lets the page show the LLM switch only where Ollama is running."""
+    return {"available": llm_rag.ollama_running()}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -86,3 +94,6 @@ def health():
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")

@@ -1,0 +1,12 @@
+# Build the LLM image (gcloud run deploy --source only knows the default Dockerfile).
+# Usage: gcloud builds submit --config cloudbuild-llm.yaml --region asia-south1
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.llm", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _IMAGE: asia-south1-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/ccms-classifier-llm
+options:
+  machineType: E2_HIGHCPU_8
+  dynamicSubstitutions: true
+timeout: 3600s

@@ -13,9 +13,14 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          color: var(--ink); background: var(--paper); }
-  header { background: var(--navy); color: #fff; padding: 18px 24px; }
+  /* logo | centered title | empty column of the same width, so the title stays truly centered */
+  header { background: var(--navy); color: #fff; padding: 14px 24px;
+           display: grid; grid-template-columns: 72px 1fr 72px; align-items: center; }
+  header img { height: 60px; width: auto; }
+  header .title { text-align: center; }
   header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .2px; }
   header p { margin: 2px 0 0; opacity: .8; font-size: 14px; }
+  .switch { display: flex; gap: 8px; align-items: center; margin-top: 14px; font-size: 14px; color: var(--muted); }
   main { max-width: 860px; margin: 28px auto; padding: 0 20px 40px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin-bottom: 18px; }
   #drop { display: block; border: 2px dashed #aab3c2; border-radius: 10px; padding: 34px; text-align: center; cursor: pointer;
@@ -49,8 +54,12 @@
 </head>
 <body>
 <header>
-  <h1>CCMS · Who must answer this petition?</h1>
-  <p>Prototype · reads an as-filed High Court petition and suggests the answering party and department</p>
+  <img src="/static/tn-logo.png" alt="Government of Tamil Nadu emblem" onerror="this.style.visibility='hidden'">
+  <div class="title">
+    <h1>CCMS · Who must answer this petition?</h1>
+    <p>Prototype, not an official Government service · suggests the answering party and department for an as-filed High Court petition</p>
+  </div>
+  <div></div>
 </header>
 
 <main>
@@ -60,6 +69,10 @@
       <span>One file at a time · up to 20 MB</span>
     </label>
     <input id="file" type="file" accept="application/pdf,.pdf">
+    <label id="llm-switch" class="switch hidden">
+      <input id="use-llm" type="checkbox" checked>
+      Ask the LLM + RAG for a second opinion when the rulebook is unsure (self-hosted qwen3:4b, about 20 s)
+    </label>
     <div id="status" class="status" role="status"></div>
   </section>
 
@@ -82,7 +95,8 @@
 
   <p class="note">
     <b>Where your document goes:</b> the PDF is read inside this server, in memory only, and discarded as soon as the
-    answer is returned. It is not stored, not logged and not sent to any outside AI service.
+    answer is returned. It is not stored, not logged and not sent to any outside AI service; the optional LLM
+    runs inside the same server.
     The suggestion supports, and does not replace, the officer's decision.
   </p>
 </main>
@@ -96,6 +110,13 @@ const drop = document.getElementById("drop"), input = document.getElementById("f
 drop.addEventListener("drop", ev => { if (ev.dataTransfer.files[0]) send(ev.dataTransfer.files[0]); });
 input.addEventListener("change", () => { if (input.files[0]) send(input.files[0]); input.value = ""; });
 
+// Show the LLM switch only on the service where the LLM is running.
+const useLlm = document.getElementById("use-llm");
+fetch("/api/llm-status").then(r => r.json()).then(d => {
+  if (d.available) document.getElementById("llm-switch").classList.remove("hidden");
+  else useLlm.checked = false;
+}).catch(() => { useLlm.checked = false; });
+
 function setStatus(text, isError) { statusEl.textContent = text; statusEl.className = "status" + (isError ? " error" : ""); }
 
 async function send(file) {
@@ -103,7 +124,8 @@ async function send(file) {
   setStatus("Reading " + file.name + " …"); result.classList.add("hidden");
   const body = new FormData(); body.append("file", file);
   try {
-    const res = await fetch("/api/classify", { method: "POST", body });
+    const url = useLlm.checked ? "/api/classify-llm" : "/api/classify";
+    const res = await fetch(url, { method: "POST", body });
     const data = await res.json();
     if (!res.ok) { setStatus(data.detail || "Something went wrong.", true); return; }
     show(file.name, data); setStatus("");
