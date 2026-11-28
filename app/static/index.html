@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCMS · Who must answer this petition?</title>
+<style>
+  :root {
+    --ink: #1d2330; --muted: #5d6678; --line: #d9dde5; --paper: #f6f4ef; --card: #ffffff;
+    --navy: #1f3a5f; --ok: #1e6b47; --ok-bg: #e6f3ec; --warn: #8a5300; --warn-bg: #fdf1dc;
+    --bad: #9b2c2c; --mark: #fff3b0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--paper); }
+  header { background: var(--navy); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .2px; }
+  header p { margin: 2px 0 0; opacity: .8; font-size: 14px; }
+  main { max-width: 860px; margin: 28px auto; padding: 0 20px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin-bottom: 18px; }
+  #drop { display: block; border: 2px dashed #aab3c2; border-radius: 10px; padding: 34px; text-align: center; cursor: pointer;
+          transition: background .15s, border-color .15s; }
+  #drop.over { background: #eef2f8; border-color: var(--navy); }
+  #drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
+  #drop span { color: var(--muted); font-size: 14px; }
+  input[type=file] { display: none; }
+  .status { margin-top: 12px; color: var(--muted); font-size: 14px; min-height: 20px; }
+  .status.error { color: var(--bad); }
+  .banner { border-radius: 8px; padding: 12px 16px; font-weight: 600; margin-bottom: 18px; }
+  .banner.ok { background: var(--ok-bg); color: var(--ok); }
+  .banner.review { background: var(--warn-bg); color: var(--warn); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 4px; }
+  .value { font-size: 22px; font-weight: 600; }
+  .value.small { font-size: 18px; }
+  .bar { height: 8px; background: #e7eaf0; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; background: var(--navy); }
+  .reason { margin-top: 18px; color: var(--ink); }
+  .evidence p { margin: 0 0 10px; padding: 10px 12px; background: #fafbfc; border-left: 3px solid var(--navy);
+                border-radius: 4px; font-family: Georgia, "Times New Roman", serif; font-size: 15px; }
+  .evidence b { font-family: system-ui, sans-serif; font-size: 12px; text-transform: uppercase;
+                letter-spacing: .5px; color: var(--muted); display: block; margin-bottom: 2px; }
+  details { margin-top: 6px; }
+  pre { background: #1d2330; color: #e8ecf3; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+  footer, .note { color: var(--muted); font-size: 13px; }
+  .hidden { display: none; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CCMS · Who must answer this petition?</h1>
+  <p>Prototype · reads an as-filed High Court petition and suggests the answering party and department</p>
+</header>
+
+<main>
+  <section class="card">
+    <label id="drop" for="file">
+      <strong>Drop a petition PDF here, or click to choose</strong>
+      <span>One file at a time · up to 20 MB</span>
+    </label>
+    <input id="file" type="file" accept="application/pdf,.pdf">
+    <div id="status" class="status" role="status"></div>
+  </section>
+
+  <section id="result" class="card hidden" aria-live="polite">
+    <div id="banner" class="banner"></div>
+    <div class="grid">
+      <div><div class="label">Who must answer</div><div id="party" class="value"></div></div>
+      <div><div class="label">Department to file the counter affidavit</div><div id="department" class="value small"></div></div>
+      <div>
+        <div class="label">Confidence</div><div id="confidence" class="value small"></div>
+        <div class="bar"><div id="confbar"></div></div>
+      </div>
+      <div><div class="label">File</div><div id="fname" class="value small" style="word-break:break-all"></div></div>
+    </div>
+    <p id="reason" class="reason"></p>
+    <div class="label">Text relied on</div>
+    <div id="evidence" class="evidence"></div>
+    <details><summary>API response (JSON)</summary><pre id="json"></pre></details>
+  </section>
+
+  <p class="note">
+    <b>Where your document goes:</b> the PDF is read inside this server, in memory only, and discarded as soon as the
+    answer is returned. It is not stored, not logged and not sent to any outside AI service.
+    The suggestion supports, and does not replace, the officer's decision.
+  </p>
+</main>
+
+<script>
+const drop = document.getElementById("drop"), input = document.getElementById("file"),
+      statusEl = document.getElementById("status"), result = document.getElementById("result");
+
+["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => { if (ev.dataTransfer.files[0]) send(ev.dataTransfer.files[0]); });
+input.addEventListener("change", () => { if (input.files[0]) send(input.files[0]); input.value = ""; });
+
+function setStatus(text, isError) { statusEl.textContent = text; statusEl.className = "status" + (isError ? " error" : ""); }
+
+async function send(file) {
+  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { setStatus("Please choose a PDF file.", true); return; }
+  setStatus("Reading " + file.name + " …"); result.classList.add("hidden");
+  const body = new FormData(); body.append("file", file);
+  try {
+    const res = await fetch("/api/classify", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) { setStatus(data.detail || "Something went wrong.", true); return; }
+    show(file.name, data); setStatus("");
+  } catch (err) { setStatus("Could not reach the server. Please try again.", true); }
+}
+
+function show(name, d) {
+  const banner = document.getElementById("banner");
+  banner.className = "banner " + (d.needs_review ? "review" : "ok");
+  banner.textContent = d.needs_review ? "Needs review: an officer should check this before it is routed."
+                                      : "Ready to route: no conflicts found.";
+  document.getElementById("party").textContent = d.party === "State" ? "State Government"
+    : d.party === "Central" ? "Central Government" : "Private party";
+  document.getElementById("department").textContent = d.department || "Not applicable";
+  document.getElementById("confidence").textContent = Math.round(d.confidence * 100) + "%";
+  document.getElementById("confbar").style.width = Math.round(d.confidence * 100) + "%";
+  document.getElementById("fname").textContent = name;
+  document.getElementById("reason").textContent = d.reason ? "Why: " + d.reason : "";
+  const ev = document.getElementById("evidence"); ev.replaceChildren();
+  (d.evidence || "").split(" | ").filter(Boolean).forEach(part => {
+    const i = part.indexOf(": "), p = document.createElement("p"), b = document.createElement("b");
+    b.textContent = i > 0 ? part.slice(0, i) : "Evidence";
+    p.append(b, document.createTextNode(i > 0 ? part.slice(i + 2) : part));
+    ev.append(p);
+  });
+  document.getElementById("json").textContent = JSON.stringify(d, null, 2);
+  result.classList.remove("hidden");
+}
+</script>
+</body>
+</html>

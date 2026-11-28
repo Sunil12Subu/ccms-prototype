@@ -1,0 +1,11 @@
+# scikit-learn/joblib/numpy must match the versions the saved model was trained with.
+scikit-learn==1.9.1
+joblib==1.6.0
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.5
+pypdf==6.17.0
+# web layer (Step 3)
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32

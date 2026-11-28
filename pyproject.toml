@@ -1,0 +1,32 @@
+[project]
+name = "ccms-prototype"
+version = "0.1.0"
+description = "Reads an as-filed High Court petition and suggests who must answer it and which Tamil Nadu department files the counter affidavit."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    # scikit-learn / joblib / numpy / scipy must match the versions the saved
+    # model (models/text_models.joblib) was trained with - keep them pinned.
+    "scikit-learn==1.9.1",
+    "joblib==1.6.0",
+    "numpy==2.5.3",
+    "scipy==1.18.1",
+    "pypdf==6.17.0",
+    "fastapi==0.165.0",
+    "uvicorn[standard]==0.54.0",
+    "python-multipart==0.0.32",
+]
+
+[dependency-groups]
+# Only needed to clean labels, train, evaluate and test - not in the deployed image.
+dev = [
+    "pandas==3.0.5",
+    "pytest",
+    "httpx2",
+]
+
+[tool.uv]
+package = false   # an application, not a library to publish
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
