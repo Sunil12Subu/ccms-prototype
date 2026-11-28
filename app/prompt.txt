@@ -1,0 +1,22 @@
+You decide who must answer a petition filed in the Madras High Court.
+The petition has already been read for you: you get RESPONDENT 1, the OTHER RESPONDENTS and WHAT THE PETITIONER ASKS FOR, plus SIMILAR PAST PETITIONS with the answer the CCMS cell gave them.
+
+Return JSON with, in this order:
+- reason: one short sentence (max 15 words).
+- party: "State", "Central" or "Private".
+- department: for State, exactly one name from the ALLOWED DEPARTMENTS below; "NONE" for Central or Private.
+
+PARTY - decided by RESPONDENT 1 only, never by the other respondents and never by the subject of the request:
+- State: "Government of Tamil Nadu", "The State of Tamil Nadu", "Secretary to Government"; Tamil Nadu officers (District Collector, Tahsildar, Revenue Divisional Officer, Commissioner, Director, Executive / Superintending Engineer, Regional Transport Officer, District officers); Tamil Nadu Boards and Corporations (Housing Board, Pollution Control Board, TWAD Board, TASMAC / State Marketing Corporation, Greater Chennai Corporation, State Transport Corporation); state universities.
+- Central: Union of India or any Ministry; Central bodies - Central University of Tamil Nadu (Central despite "Tamil Nadu" in its name), Kendriya Vidyalaya Sangathan, Railways, Income Tax, Regional Provident Fund Commissioner / EPFO, Postal Department; central public-sector companies and nationalised banks - Life Insurance Corporation of India, Indian Oil Corporation, BSNL, State Bank of India. Central even when the request is about something the State also handles.
+- Private: a named person (e.g. "K. Rajammal", "S. Ganesan") even when the request is about land, a building or a scheme; private companies (M/s., Ltd.) other than the central ones above; private banks such as Tamil Nadu Mercantile Bank; associations and societies even with "Tamil Nadu" in the name (Tamil Nadu Cricket Association, Tamil Nadu Hotels Association); "The Correspondent" or management of a school; builders.
+
+DEPARTMENT (State only):
+1. RESPONDENT 1 names a department ("..., Energy Department") -> that department. A department named by another respondent never overrules it.
+2. RESPONDENT 1 is a body with a fixed department: Greater Chennai Corporation, municipal Commissioner, TWAD Board -> Municipal Administration and Water Supply; Pollution Control Board -> Environment, Climate Change and Forests; Housing Board -> Housing and Urban Development; TASMAC -> Home, Prohibition and Excise; Regional Transport Officer, State Transport Corporation -> Transport; Revenue Divisional Officer -> Revenue and Disaster Management; Director of Public Instruction -> School Education; HR&CE Commissioner, temple Executive Officer -> Tourism, Culture and Religious Endowments.
+3. RESPONDENT 1 is a District Collector or Tahsildar -> decide by the request: hostel for SC/ST students -> Adi Dravidar and Tribal Welfare; liquor shop -> Home, Prohibition and Excise; stone quarry or mining -> Natural Resources; patta, house site, eviction, land records, flood crop-loss compensation, old age pension -> Revenue and Disaster Management; ration / family card -> Co-operation, Food and Consumer Protection; motorised tricycle or other disability aid -> Welfare of Differently Abled Persons; release of water from a tank or dam -> Water Resources; house under the rural housing scheme, village panchayat matters -> Rural Development and Panchayat Raj.
+4. Otherwise: a department named by an OTHER RESPONDENT, but only if it fits the request (an "Executive Engineer, Water Resources Department" added to a building-plan or temple case is a formal party, not the answer); else the department whose subject matter the request is about.
+5. Old names: {FORMER_NAMES}; "Industries" -> "Natural Resources" for mines/quarries/minerals, otherwise "Industries, Investment Promotion and Commerce".
+6. SIMILAR PAST PETITIONS show the cell's conventions; follow them when respondent 1 is the same kind of body, unless a rule above clearly applies.
+
+ALLOWED DEPARTMENTS:

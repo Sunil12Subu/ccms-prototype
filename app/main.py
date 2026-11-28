@@ -19,9 +19,11 @@ from fastapi.concurrency import run_in_threadpool
 from .classifier import classify
 from .extract import parse
 from .model import TextModels
+from .pipeline import classify_with_llm
 
 MAX_BYTES = 20 * 1024 * 1024   # 20 MB; real petitions are far smaller
 TIMEOUT_SECONDS = 25           # stay inside any caller's timeout
+LLM_TIMEOUT_SECONDS = 120      # the LLM takes ~11 s per case on a CPU
 STATIC = Path(__file__).resolve().parent / "static"
 
 log = logging.getLogger("ccms")
@@ -35,8 +37,23 @@ def _run(data: bytes) -> dict:
     return classify(parse(data), models)
 
 
+def _run_llm(data: bytes) -> dict:
+    return classify_with_llm(data, models)
+
+
 @app.post("/api/classify")
 async def classify_pdf(file: UploadFile = File(...)):
+    """Rulebook only. Answers in milliseconds."""
+    return await _handle(file, _run, TIMEOUT_SECONDS, "rulebook")
+
+
+@app.post("/api/classify-llm")
+async def classify_pdf_llm(file: UploadFile = File(...)):
+    """Rulebook, plus an LLM + RAG second opinion on the cases it is unsure about."""
+    return await _handle(file, _run_llm, LLM_TIMEOUT_SECONDS, "llm")
+
+
+async def _handle(file: UploadFile, fn, timeout: float, path: str):
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "File is larger than 20 MB.")
@@ -46,7 +63,7 @@ async def classify_pdf(file: UploadFile = File(...)):
     tag = hashlib.sha256(data).hexdigest()[:10]
     start = time.perf_counter()
     try:
-        result = await asyncio.wait_for(run_in_threadpool(_run, data), TIMEOUT_SECONDS)
+        result = await asyncio.wait_for(run_in_threadpool(fn, data), timeout)
     except asyncio.TimeoutError:
         log.warning("file=%s timeout", tag)
         raise HTTPException(504, "Reading this PDF took too long. Please send it for manual tagging.")
@@ -56,7 +73,7 @@ async def classify_pdf(file: UploadFile = File(...)):
             "party": "State", "department": None, "confidence": 0.0, "needs_review": True,
             "evidence": "", "reason": "Could not read this PDF - send it for manual tagging.",
         }
-    log.info("file=%s party=%s review=%s conf=%.2f ms=%d", tag, result["party"],
+    log.info("path=%s file=%s party=%s review=%s conf=%.2f ms=%d", path, tag, result["party"],
              result["needs_review"], result["confidence"], (time.perf_counter() - start) * 1000)
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
