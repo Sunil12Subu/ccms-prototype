@@ -11,8 +11,10 @@ cases a person should check.
 
 - **Live page:** https://ccms-classifier-40852825328.asia-south1.run.app
 - **API:** `POST https://ccms-classifier-40852825328.asia-south1.run.app/api/classify` (form field `file`) - rulebook, milliseconds
-- **LLM + RAG API:** `POST /api/classify-llm` - same schema; rulebook first, LLM + RAG only for review cases (Section 7).
-  It needs Ollama with `qwen3:4b` next to the app. Without it, the endpoint returns the rulebook answer unchanged.
+- **Live page with the LLM + RAG second opinion:** https://ccms-classifier-llm-40852825328.asia-south1.run.app
+  (separate Cloud Run service, Mumbai, 4 vCPU / 8 GiB, CPU only; Ollama and `qwen3:4b` run inside the same container)
+- **LLM + RAG API:** `POST https://ccms-classifier-llm-40852825328.asia-south1.run.app/api/classify-llm` - same schema;
+  rulebook first, LLM + RAG only for review cases (Section 7). Without Ollama the endpoint returns the rulebook answer unchanged.
 
 ```bash
 curl -X POST -F "file=@samples/B19-0002.pdf" https://ccms-classifier-40852825328.asia-south1.run.app/api/classify
@@ -223,6 +225,10 @@ about 0.5 s per review case. `B90-0034.pdf` (private respondent 1, Government la
 (43% fully correct on 100 petitions); `qwen3:8b` was *worse* than `4b` (73% vs 78%) because it over-reasons
 ("a land dispute, so the State answers"); prompts v2-v4 and a short "rules" prompt were compared on all 1,500.
 
+**Deployed** (`Dockerfile.llm`, `cloudbuild-llm.yaml`, `start-llm.sh`): the same app plus Ollama with
+`qwen3:4b` baked into the image, as a second Cloud Run service in Mumbai. On the live service, `B26-0015.pdf`
+is cleared as Energy with "confirmed by LLM + RAG", the same answer as on the local PC.
+
 ## Run it yourself
 
 Requires [uv](https://docs.astral.sh/uv/). Python 3.13 and all packages come from `uv.lock`.
@@ -245,9 +251,17 @@ uv run python scripts/evaluate_llm.py <path-to-ccms-ai-case-study> <ccms-hybrid>
 On Windows use `http://127.0.0.1:11434`, not `localhost` (that adds ~2 s per call). Override with
 `CCMS_OLLAMA_URL` / `CCMS_LLM_MODEL`.
 
-Deploy (Cloud Run, builds from the `Dockerfile`):
+Deploy the rulebook service (Cloud Run, builds from the `Dockerfile`):
 ```bash
 gcloud run deploy ccms-classifier --source . --region asia-south1 --allow-unauthenticated --memory 1Gi --min-instances 1
+```
+
+Deploy the LLM + RAG service (image with Ollama and the model, about 7 minutes to build):
+```bash
+gcloud builds submit --config cloudbuild-llm.yaml --region asia-south1
+gcloud run deploy ccms-classifier-llm --image asia-south1-docker.pkg.dev/<project>/cloud-run-source-deploy/ccms-classifier-llm \
+  --region asia-south1 --allow-unauthenticated --cpu 4 --memory 8Gi --min-instances 1 --max-instances 1 \
+  --concurrency 4 --timeout 300 --cpu-boost --execution-environment gen2
 ```
 
 ## Repository layout
