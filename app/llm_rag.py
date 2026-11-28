@@ -19,7 +19,8 @@ from .extract import template
 
 RAG_FILE = Path(__file__).resolve().parent.parent / "data" / "rag_examples.jsonl"
 # Use 127.0.0.1, not localhost: on Windows localhost adds about 2 s per call.
-OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+# (Our own variable name: the Ollama Docker image already sets OLLAMA_HOST to "0.0.0.0:11434".)
+OLLAMA = os.environ.get("CCMS_OLLAMA_URL", "http://127.0.0.1:11434")
 MODEL = os.environ.get("CCMS_LLM_MODEL", "qwen3:4b")
 
 # The model ignored "Central University of Tamil Nadu is Central" in the prompt,
@@ -97,7 +98,7 @@ def ollama_running():
     try:
         urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=1)
         return True
-    except OSError:
+    except Exception:
         return False
 
 

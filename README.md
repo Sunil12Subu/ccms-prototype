@@ -243,7 +243,7 @@ uv run python scripts/evaluate_llm.py <path-to-ccms-ai-case-study> <ccms-hybrid>
 ```
 
 On Windows use `http://127.0.0.1:11434`, not `localhost` (that adds ~2 s per call). Override with
-`OLLAMA_HOST` / `CCMS_LLM_MODEL`.
+`CCMS_OLLAMA_URL` / `CCMS_LLM_MODEL`.
 
 Deploy (Cloud Run, builds from the `Dockerfile`):
 ```bash
