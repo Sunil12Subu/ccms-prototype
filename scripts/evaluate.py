@@ -4,8 +4,11 @@ flag). Petitions with the same prayer subject are always in the same fold, so
 every test petition has a prayer the model has not seen. A random split would
 mostly measure memorised templates (95% vs 75% for a plain text model).
 
-Usage: python scripts/evaluate.py <path-to-ccms-ai-case-study>
-Writes reports/eval_predictions.csv and prints the metrics used in the README.
+Usage: python scripts/evaluate.py <path-to-ccms-ai-case-study> [--group subject|template]
+  --group subject  (default) petitions with the same prayer subject share a fold (256 groups)
+  --group template stricter: the same prayer TEMPLATE (names, places, numbers removed;
+                   149 groups) shares a fold - the rule the LLM + RAG evaluation uses
+Writes reports/eval_predictions.csv (or eval_predictions_template.csv) and prints the metrics.
 """
 import sys
 from pathlib import Path
@@ -18,7 +21,7 @@ from sklearn.model_selection import GroupKFold
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from app.classifier import classify  # noqa: E402
-from app.extract import parse  # noqa: E402
+from app.extract import parse, template  # noqa: E402
 from app.model import TextModels, features  # noqa: E402
 
 
@@ -38,13 +41,15 @@ def score(df, party_col, dept_col, title):
     return joint
 
 
-def main(data_root: Path):
+def main(data_root: Path, group: str = "subject"):
     lab = pd.read_csv(ROOT / "data" / "labels_clean.csv")
     pets = {f: parse((data_root / "petitions" / f).read_bytes()) for f in lab.file}
     X = np.array([features(pets[f].subject, pets[f].respondents) for f in lab.file])
+    groups = lab.subject if group == "subject" else lab.file.map(lambda f: template(pets[f].request))
+    print(f"grouped by {group}: {groups.nunique()} groups")
 
     preds = [None] * len(lab)
-    for k, (tr, te) in enumerate(GroupKFold(5).split(X, groups=lab.subject)):
+    for k, (tr, te) in enumerate(GroupKFold(5).split(X, groups=groups)):
         trd = lab.iloc[tr]
         st = (trd.party == "State") & trd.department.notna()
         models = TextModels().fit(X[tr], trd.party, X[tr][st.values], trd.department[st])
@@ -74,8 +79,14 @@ def main(data_root: Path):
            + wrong.pred_department.fillna("-")).value_counts().head(15).to_string())
 
     (ROOT / "reports").mkdir(exist_ok=True)
-    out.drop(columns=["needs_review"]).to_csv(ROOT / "reports" / "eval_predictions.csv", index=False)
+    name = "eval_predictions.csv" if group == "subject" else "eval_predictions_template.csv"
+    out.drop(columns=["needs_review"]).to_csv(ROOT / "reports" / name, index=False)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("data")
+    ap.add_argument("--group", choices=["subject", "template"], default="subject")
+    a = ap.parse_args()
+    main(Path(a.data), a.group)

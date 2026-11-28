@@ -24,6 +24,7 @@ class Petition:
     respondents_block: str = ""
     prayer: str = ""
     subject: str = ""          # the prayer with boilerplate removed
+    request: str = ""          # like subject, but handles "namely" in appeals
     problems: list = field(default_factory=list)
 
     @property
@@ -63,6 +64,25 @@ def split_respondents(block: str) -> list:
     return [p.strip() for p in parts if p.strip()]
 
 
+def request_text(prayer: str) -> str:
+    """What the petitioner asks for. In appeals the original request comes after "namely"."""
+    s = re.search(r"\bnamely,?\s+(.*)", prayer) or re.search(r"(?:direction|directed) to (.*)", prayer)
+    return (s.group(1) if s else prayer).strip(" ,")
+
+
+def _norm(s: str) -> str:
+    s = s.lower().replace("&", " and ")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
+
+
+def template(request: str) -> str:
+    """The request without names, places and numbers, so that "release water from the
+    Paramakudi tank" and "... the Gudiyatham tank" count as the same template."""
+    s = re.sub(r"\b[A-Z][\w.'&-]*", " ", request)
+    s = re.sub(r"[\d./-]+", " ", s)
+    return _norm(s)
+
+
 def parse(data: bytes) -> Petition:
     pages, used_ocr = read_pdf(data)
     pet = Petition(pages=pages, used_ocr=used_ocr)
@@ -88,6 +108,7 @@ def parse(data: bytes) -> Petition:
         pet.prayer = m.group(1).strip()
         s = re.search(r"(?:direction|directed) to (.*)", pet.prayer)
         pet.subject = (s.group(1) if s else pet.prayer).strip(" ,")
+        pet.request = request_text(pet.prayer)
     else:
         pet.problems.append("could not find the prayer")
     return pet
