@@ -228,6 +228,8 @@ about 0.5 s per review case. `B90-0034.pdf` (private respondent 1, Government la
 **Deployed** (`Dockerfile.llm`, `cloudbuild-llm.yaml`, `start-llm.sh`): the same app plus Ollama with
 `qwen3:4b` baked into the image, as a second Cloud Run service in Mumbai. On the live service, `B26-0015.pdf`
 is cleared as Energy with "confirmed by LLM + RAG", the same answer as on the local PC.
+Measured on the live service (from Cloud Shell): a clear case answered by the rulebook alone takes **0.46 s**;
+a review case that goes to the LLM takes **21.7 s** on 4 vCPU (0.5 s on the local RTX 3070).
 
 ## Run it yourself
 
@@ -292,7 +294,7 @@ tests/             API and pipeline tests
 - **The knowledge base and the LLM prompt's hints were written after studying this data,** so all numbers are somewhat optimistic for truly new subjects.
 - **The combined result replays one saved LLM run.** That run retrieved examples from the raw labels; the app retrieves from the cleaned ones. A fresh run may move the numbers a little.
 - **Label conflicts** (9 groups, 170 petitions) cap any measured accuracy; they are reported, not relabelled.
-- **CPU speed:** the LLM path takes ~11 s per review case on a 4-thread PC CPU, probably 15-25 s on Cloud Run (estimate). A GPU makes it 0.5 s.
+- **CPU speed:** the LLM path takes 21.7 s per review case on Cloud Run (4 vCPU, measured) and ~11 s on a 4-thread PC CPU. A GPU makes it 0.5 s. Only review cases (~36% on unseen templates) pay this cost; clear cases stay under a second.
 - **The LLM's self-reported confidence is not used** anywhere; review is decided by code.
 - *Next for the LLM + RAG layer:* RAG over official TN Government rules on which department handles which subject; case summaries for officers; counter-affidavit outlines.
 - **Tamil-language petitions and scanned filings were not in the data.** Tesseract OCR with Tamil (`tam`) is the planned fallback.
