@@ -11,7 +11,12 @@ Reads a High Court petition PDF as filed and answers two questions for CCMS on t
 departments must file the counter affidavit**. It shows the text it relied on, how sure it is, and flags the
 cases a person should check.
 
-- **Live demo:** on request. Both services ran on Google Cloud Run (Mumbai) for the review period and are
+## Demo
+
+Petition B26-0015: the rulebook alone sends it to review (73%); with the LLM + RAG second opinion it is confirmed as Energy and ready to route (97%).
+https://github.com/user-attachments/assets/66c0c93d-8d82-4c6a-8368-9f9f07fbfcef
+
+- **Live demo:** on request (recorded demo above). Both services ran on Google Cloud Run (Mumbai) for the review period and are
   now stopped to avoid running costs. They can be redeployed in a few minutes (see "Run it yourself").
 - **API:** `POST /api/classify` (form field `file`) - rulebook only, milliseconds
 - **LLM + RAG API:** `POST /api/classify-llm` - same schema; rulebook first, LLM + RAG only for review cases
