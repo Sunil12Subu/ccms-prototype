@@ -1,5 +1,7 @@
 # CCMS petition classifier: prototype
 
+[![tests](https://github.com/Sunil12Subu/ccms-prototype/actions/workflows/tests.yml/badge.svg)](https://github.com/Sunil12Subu/ccms-prototype/actions/workflows/tests.yml)
+
 **In one line:** a rulebook for the clear cases; a self-hosted open-source LLM + RAG second opinion for the
 hard ones; and code, not the model, decides what a person must check. NLP, RAG and an LLM, each used where it
 is the right tool.
@@ -9,15 +11,15 @@ Reads a High Court petition PDF as filed and answers two questions for CCMS on t
 departments must file the counter affidavit**. It shows the text it relied on, how sure it is, and flags the
 cases a person should check.
 
-- **Live page:** https://ccms-classifier-40852825328.asia-south1.run.app
-- **API:** `POST https://ccms-classifier-40852825328.asia-south1.run.app/api/classify` (form field `file`) - rulebook, milliseconds
-- **Live page with the LLM + RAG second opinion:** https://ccms-classifier-llm-40852825328.asia-south1.run.app
-  (separate Cloud Run service, Mumbai, 4 vCPU / 8 GiB, CPU only; Ollama and `qwen3:4b` run inside the same container)
-- **LLM + RAG API:** `POST https://ccms-classifier-llm-40852825328.asia-south1.run.app/api/classify-llm` - same schema;
-  rulebook first, LLM + RAG only for review cases (Section 7). Without Ollama the endpoint returns the rulebook answer unchanged.
+- **Live demo:** on request. Both services ran on Google Cloud Run (Mumbai) for the review period and are
+  now stopped to avoid running costs. They can be redeployed in a few minutes (see "Run it yourself").
+- **API:** `POST /api/classify` (form field `file`) - rulebook only, milliseconds
+- **LLM + RAG API:** `POST /api/classify-llm` - same schema; rulebook first, LLM + RAG only for review cases
+  (Section 7). Without Ollama the endpoint returns the rulebook answer unchanged.
 
 ```bash
-curl -X POST -F "file=@samples/B19-0002.pdf" https://ccms-classifier-40852825328.asia-south1.run.app/api/classify
+uv run uvicorn app.main:app --port 8000          # then, in a second terminal:
+curl -X POST -F "file=@samples/B19-0002.pdf" http://127.0.0.1:8000/api/classify
 ```
 ```json
 {
@@ -121,7 +123,7 @@ gap the LLM + RAG layer fills.
 - **Error analysis** (grouped by exact prayer). 22 automatically routed answers are scored as wrong; **11 of them sit in a label-conflict group**.
   - The largest error group (10) is the noon-meal cases, where the Union and the State are both respondents. They are always sent to review.
   - The next (9) are bank and association cases that the label calls State, which they are not.
-- **Speed:** about 12 ms per petition on the server; about 80 ms round trip from Chennai.
+- **Speed:** about 12 ms per petition on the server; about 80 ms round trip from Chennai to the Mumbai deployment.
 
 ## 4. Daily use: what could go wrong, and what the prototype does
 
@@ -226,10 +228,10 @@ about 0.5 s per review case. `B90-0034.pdf` (private respondent 1, Government la
 ("a land dispute, so the State answers"); prompts v2-v4 and a short "rules" prompt were compared on all 1,500.
 
 **Deployed** (`Dockerfile.llm`, `cloudbuild-llm.yaml`, `start-llm.sh`): the same app plus Ollama with
-`qwen3:4b` baked into the image, as a second Cloud Run service in Mumbai. On the live service, `B26-0015.pdf`
-is cleared as Energy with "confirmed by LLM + RAG", the same answer as on the local PC.
-Measured on the live service (from Cloud Shell): a clear case answered by the rulebook alone takes **0.46 s**;
-a review case that goes to the LLM takes **21.7 s** on 4 vCPU (0.5 s on the local RTX 3070).
+`qwen3:4b` baked into the image, as a second Cloud Run service in Mumbai (4 vCPU / 8 GiB, CPU only).
+While it was live, `B26-0015.pdf` was cleared as Energy with "confirmed by LLM + RAG", the same answer as on
+the local PC. Measured there: a clear case answered by the rulebook alone took **0.46 s**; a review case that
+goes to the LLM took **21.7 s** on 4 vCPU (0.5 s on a local RTX 3070).
 
 ## Run it yourself
 
@@ -237,7 +239,7 @@ Requires [uv](https://docs.astral.sh/uv/). Python 3.13 and all packages come fro
 
 ```bash
 uv sync                                                # install
-uv run pytest                                          # 10 tests (no Ollama needed)
+uv run pytest                                          # 10 tests (no Ollama needed); also run by GitHub Actions on every push
 uv run uvicorn app.main:app --reload                   # http://localhost:8000
 uv run python scripts/clean_labels.py <path-to-ccms-ai-case-study>
 uv run python scripts/evaluate.py     <path-to-ccms-ai-case-study>
@@ -285,6 +287,7 @@ data/              departments.csv, labels_clean.csv, label_conflicts.csv, rag_e
 models/            text_models.joblib (trained model)
 samples/           5 petitions used in tests and the demo
 tests/             API and pipeline tests
+.github/workflows/ tests.yml: runs the tests on every push (GitHub Actions)
 ```
 
 ## Limits and next steps

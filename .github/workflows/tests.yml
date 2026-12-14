@@ -1,0 +1,26 @@
+# Runs the test suite on every push and pull request.
+# The tests need no Ollama and no dataset: the LLM call is faked, and the
+# trained model and the RAG index are committed in the repo.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (exact versions from uv.lock)
+        run: uv sync --frozen
+
+      - name: Run tests
+        run: uv run pytest -q
