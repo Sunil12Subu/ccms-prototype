@@ -13,8 +13,9 @@ cases a person should check.
 
 ## Demo
 
+![Demo: petition B26-0015 goes from "Needs review" with the rulebook alone to "Ready to route" with the LLM + RAG second opinion](docs/demo.gif)
+
 Petition B26-0015: the rulebook alone sends it to review (73%); with the LLM + RAG second opinion it is confirmed as Energy and ready to route (97%).
-https://github.com/user-attachments/assets/66c0c93d-8d82-4c6a-8368-9f9f07fbfcef
 
 - **Live demo:** on request (recorded demo above). Both services ran on Google Cloud Run (Mumbai) for the review period and are
   now stopped to avoid running costs. They can be redeployed in a few minutes (see "Run it yourself").
